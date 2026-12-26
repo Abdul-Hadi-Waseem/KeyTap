@@ -1,0 +1,21 @@
+{
+  "name": "keytap",
+  "version": "1.0.50",
+  "bin": {
+    "keytap": "src/index.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "dev": "bun run --watch src/index.ts"
+  },
+  "dependencies": {
+    "@elysia/openapi": "^1.4.15",
+    "elysia": "1.4.28",
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "bun-types": "latest",
+    "typescript": "latest"
+  }
+}

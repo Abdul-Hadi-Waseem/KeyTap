@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>KeyTap</title>
+<style>
+  :root {
+    --bg: oklch(98% 0.012 80); --bg-2: oklch(95% 0.014 80);
+    --ink: oklch(18% 0.012 60); --ink-2: oklch(42% 0.012 60); --rule: oklch(88% 0.012 70);
+    --accent: oklch(62% 0.205 35); --ok: oklch(55% 0.15 150); --bad: oklch(55% 0.2 25);
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace; --sans: system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: oklch(16% 0.010 60); --bg-2: oklch(21% 0.012 60);
+      --ink: oklch(96% 0.008 80); --ink-2: oklch(72% 0.010 70); --rule: oklch(30% 0.010 60);
+      --accent: oklch(72% 0.18 40); --ok: oklch(72% 0.15 150); --bad: oklch(70% 0.18 25);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--sans); }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { margin: 0 0 4px; font-size: 26px; }
+  h1 span { color: var(--accent); }
+  h2 { margin: 32px 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); }
+  h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  p.sub { margin: 0; color: var(--ink-2); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  th { font-weight: 600; font-size: 13px; color: var(--ink-2); }
+  code, pre, .mono { font-family: var(--mono); font-size: 13px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+  .row .label { width: 90px; color: var(--ink-2); flex: none; }
+  .row .val { flex: 1; overflow-wrap: anywhere; }
+  .ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--ink-2); }
+  button { font: 12px var(--sans); padding: 4px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--bg-2); color: var(--ink); cursor: pointer; flex: none; }
+  button:hover { border-color: var(--accent); }
+  .models { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+  .models .row { border: 1px solid var(--rule); border-radius: 6px; }
+  .models .row.sel { border-color: var(--accent); }
+  .models .val { cursor: pointer; }
+  .snip { position: relative; margin-bottom: 12px; }
+  .snip pre { margin: 0; padding: 12px 14px; background: var(--bg-2); border: 1px solid var(--rule); border-radius: 6px; overflow-x: auto; }
+  .snip button { position: absolute; top: 30px; right: 8px; }
+  .snip .name { font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+  #error { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Key<span>Tap</span></h1>
+  <p class="sub">Your logged-in AI subscriptions as an OpenAI-compatible API on this machine.</p>
+  <p id="error" hidden></p>
+
+  <h2>Connect</h2>
+  <div class="row"><span class="label">Base URL</span><code class="val" id="base">loading...</code><button data-copy="base">Copy</button></div>
+  <div class="row"><span class="label">API key</span><code class="val" id="key">loading...</code><button id="reveal">Show</button><button data-copy="key">Copy</button></div>
+
+  <h2>Providers</h2>
+  <table>
+    <thead><tr><th>Provider</th><th>Status</th><th>Binary</th><th>Models</th></tr></thead>
+    <tbody id="providers"></tbody>
+  </table>
+
+  <h2>Models <small>(click a name to use it in the snippets)</small></h2>
+  <div class="models" id="models"></div>
+
+  <h2>Snippets</h2>
+  <div id="snippets"></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+  const copy = (text, btn) => navigator.clipboard.writeText(text).then(() => { btn.textContent = "Copied"; setTimeout(() => (btn.textContent = "Copy"), 1200); });
+  const mask = (k) => k.slice(0, 12) + "..." + k.slice(-4);
+
+  let info, model, revealed = false;
+
+  function status(p) {
+    if (!p.healthy) return ["not available", "bad"];
+    if (p.logged_in === true) return ["logged in", "ok"];
+    if (p.logged_in === false) return ["not logged in", "bad"];
+    return p.version ? ["installed, login unknown", "muted"] : ["ready", "ok"];
+  }
+
+  function snippets(key) {
+    const b = info.baseUrl, m = model ?? "";
+    return [
+      [".env", `OPENAI_BASE_URL=${b}\nOPENAI_API_KEY=${key}\nOPENAI_MODEL=${m}`],
+      ["curl", `curl ${b}/chat/completions \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model": "${m}", "messages": [{"role": "user", "content": "Hello"}]}'`],
+      ["OpenAI SDK (TypeScript)", `import OpenAI from "openai";\n\nconst client = new OpenAI({ baseURL: "${b}", apiKey: "${key}" });\nconst res = await client.chat.completions.create({\n  model: "${m}",\n  messages: [{ role: "user", content: "Hello" }],\n});\nconsole.log(res.choices[0].message.content);`],
+      ["OpenAI SDK (Python)", `from openai import OpenAI\n\nclient = OpenAI(base_url="${b}", api_key="${key}")\nres = client.chat.completions.create(model="${m}", messages=[{"role": "user", "content": "Hello"}])\nprint(res.choices[0].message.content)`],
+    ];
+  }
+
+  function render() {
+    const shownKey = revealed ? info.apiKey : mask(info.apiKey);
+    $("base").textContent = info.baseUrl;
+    $("key").textContent = shownKey;
+    $("reveal").textContent = revealed ? "Hide" : "Show";
+
+    $("providers").replaceChildren(...info.providers.map((p) => {
+      const [text, cls] = status(p);
+      const bin = p.health_detail ? p.health_detail.slice(0, 80) : p.path ? `${p.path} (${p.version})` : "";
+      return el("tr", {}, el("td", { textContent: p.id }), el("td", { textContent: text, className: cls }),
+        el("td", { textContent: bin, className: "mono muted" }), el("td", { textContent: p.usable ? String(p.model_count) : "-" }));
+    }));
+
+    $("models").replaceChildren(...(info.models.length ? info.models.map((id) => {
+      const btn = el("button", { textContent: "Copy", onclick: () => copy(id, btn) });
+      const name = el("code", { textContent: id, className: "val", onclick: () => { model = id; render(); } });
+      return el("div", { className: "row" + (id === model ? " sel" : "") }, name, btn);
+    }) : [el("p", { className: "muted", textContent: "No usable models. Install and log in to claude, codex or opencode, then restart KeyTap." })]));
+
+    // Show the masked key in the snippets, copy the real one.
+    const real = snippets(info.apiKey), shown = snippets(shownKey);
+    $("snippets").replaceChildren(...real.map(([name, text], i) => {
+      const btn = el("button", { textContent: "Copy", onclick: () => copy(text, btn) });
+      return el("div", { className: "snip" }, el("div", { className: "name", textContent: name }), el("pre", { textContent: shown[i][1] }), btn);
+    }));
+  }
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.onclick = () => copy(btn.dataset.copy === "key" ? info.apiKey : info.baseUrl, btn);
+  });
+  $("reveal").onclick = () => { revealed = !revealed; render(); };
+
+  fetch("/dashboard.json")
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((data) => { info = data; model = data.models[0]; render(); })
+    .catch((err) => { $("error").hidden = false; $("error").textContent = `Could not load status: ${err.message}`; });
+</script>
+</body>
+</html>
