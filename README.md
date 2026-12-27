@@ -4,7 +4,7 @@
 
 KeyTap is a lightweight gateway that sits in front of hosted APIs and local CLIs, exposing them all through the same `/v1/*` surface your tools already speak. Point any OpenAI SDK at it, pick a namespaced model id, and ship.
 
-Built on [Bun](https://bun.sh) + [Elysia](https://elysiajs.com). Fast to run, small to deploy, easy to extend.
+Built with [Elysia](https://elysiajs.com); runs on Node.js or Bun.
 
 ```mermaid
 flowchart TB
@@ -35,20 +35,30 @@ Most teams end up juggling multiple AI backends: an OpenRouter key for hosted mo
 - **Drop-in compatibility** — Works with the official OpenAI SDKs, LangChain, Cursor-style clients, curl, and anything else that hits `/v1/chat/completions`.
 - **Namespaced model IDs** — Route by prefix: `openrouter/anthropic/claude-sonnet-4.5`, `deepseek/deepseek-v4-flash`, `codex/gpt-5`, `claude-code/claude-sonnet-4-6`, `opencode/...`.
 - **CLI providers as HTTP** — Wrap `claude`, `codex`, and `opencode` binaries so local tools become normal API calls.
-- **Streaming first** — SSE token streaming normalized to OpenAI delta chunks with `[DONE]` sentinels.
+- **Streaming** — SSE normalized to OpenAI delta chunks with `[DONE]` sentinels (see Limitations for CLI providers).
 - **Image generation** — `/v1/images/generations` via Codex, with assets served from `/generated/*`.
 - **Live OpenAPI** — Interactive docs at `/openapi`, generated from route definitions.
 
 ## Quick start
 
-**Requirements:** [Bun](https://bun.sh) 1.x
+**Requirements:** Node.js 20+ or [Bun](https://bun.sh) 1.x
+
+```bash
+npx keytap          # npm
+pnpm dlx keytap     # pnpm
+yarn dlx keytap     # yarn
+bunx keytap         # bun
+```
+
+Or install it once: `npm install -g keytap`, then run `keytap`.
+
+From source (needs Bun):
 
 ```bash
 git clone https://github.com/Abdul-Hadi-Waseem/KeyTap.git keytap
 cd keytap
 bun install
-bun link        # once: puts `keytap` on your PATH
-keytap          # or: bun run src/index.ts
+bun run dev         # or: bun run build && node dist/keytap.js
 ```
 
 On start it checks which of `claude`, `codex` and `opencode` are installed and logged in, then prints
@@ -58,7 +68,10 @@ everything a project asks for:
 Base URL:  http://127.0.0.1:4545/v1
 API key:   sk-local-...
 Models:    claude-code/claude-opus-5-5, ...
-.env:      OPENAI_BASE_URL=... OPENAI_API_KEY=... OPENAI_MODEL=...
+.env:
+OPENAI_BASE_URL=http://127.0.0.1:4545/v1
+OPENAI_API_KEY=sk-local-...
+OPENAI_MODEL=claude-code/claude-opus-5-5
 Dashboard: http://127.0.0.1:4545/
 ```
 
@@ -140,6 +153,14 @@ for chunk in stream:
     print(chunk.choices[0].delta.content or "", end="")
 ```
 
+## Limitations
+
+- **Claude Code provider:** no tool/function calling (a request with `tools` gets a clear 400) and no
+  token-by-token streaming: with `stream: true` the whole reply arrives as one chunk at the end.
+- **Codex and OpenCode providers** are less tested than Claude Code.
+- **Your machine, your login.** KeyTap only listens on `127.0.0.1` and is meant for your own use of the
+  subscription you are logged into. Do not host it or share it with others; check your provider's terms.
+
 ## Providers
 
 | Provider | Type | Model prefix | Notes |
@@ -181,7 +202,7 @@ Errors are returned in OpenAI-compatible shape.
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set what you need. Providers without credentials or binaries still register — they just report unhealthy until configured.
+When run from source with `bun run dev`, copy `.env.example` to `.env` and set what you need; the published `keytap` command does not read `.env` files, only real environment variables. Providers without credentials or binaries still register — they just report unhealthy until configured.
 
 ```env
 PORT=4545

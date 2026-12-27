@@ -1,7 +1,12 @@
 import { spawn, type SpawnOptions } from "node:child_process";
-import { extname } from "node:path";
+import { existsSync } from "node:fs";
+import { delimiter, extname, join } from "node:path";
 import { config } from "../config";
 import type { HealthStatus } from "../providers/types";
+
+/** Full path of a binary on PATH, or the name itself when not found. */
+const which = (bin: string) =>
+  (process.env.PATH ?? "").split(delimiter).map((dir) => join(dir, bin)).find((p) => existsSync(p)) ?? bin;
 
 const HEALTH_TIMEOUT_MS = 15_000;
 
@@ -20,7 +25,7 @@ export async function cliHealth(
   } catch (err) {
     return { ok: false, detail: (err as Error).message };
   }
-  const status: HealthStatus = { ok: true, path: Bun.which(bin) ?? bin, version };
+  const status: HealthStatus = { ok: true, path: which(bin), version };
   if (!loginArgs) return status;
   try {
     const { stdout } = await runWithStdin(bin, loginArgs, { timeoutMs: HEALTH_TIMEOUT_MS });

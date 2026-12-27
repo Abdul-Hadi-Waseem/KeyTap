@@ -1,21 +1,49 @@
 {
   "name": "keytap",
-  "version": "1.0.50",
+  "version": "0.1.0",
+  "description": "Use the Claude Code or Codex subscription you're already logged into as a local OpenAI-compatible API: base URL, key and models, ready to paste.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Abdul-Hadi-Waseem/KeyTap.git"
+  },
+  "keywords": [
+    "openai-compatible",
+    "claude-code",
+    "codex",
+    "gateway",
+    "local",
+    "api-key",
+    "bun"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "public",
+    "README.md",
+    "LICENSE",
+    ".env.example"
+  ],
   "bin": {
-    "keytap": "src/index.ts"
+    "keytap": "dist/keytap.js"
   },
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "dev": "bun run --watch src/index.ts"
+    "dev": "bun run --watch src/index.ts",
+    "build": "bun build src/index.ts --target=node --outfile dist/keytap.js --banner \"#!/usr/bin/env node\"",
+    "prepublishOnly": "bun run build"
   },
-  "dependencies": {
+  "dependencies": {},
+  "devDependencies": {
+    "bun-types": "latest",
+    "typescript": "latest",
+    "@elysia/node": "^1.4.7",
     "@elysia/openapi": "^1.4.15",
     "elysia": "1.4.28",
     "zod": "^4.4.3"
-  },
-  "devDependencies": {
-    "bun-types": "latest",
-    "typescript": "latest"
   }
 }

@@ -1,6 +1,8 @@
-#!/usr/bin/env -S bun --no-env-file
 import { Elysia } from "elysia";
 import { openapi } from "@elysia/openapi";
+import { node } from "@elysia/node";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
 import { config } from "./config";
 import { loadOrCreateKey } from "./lib/api-key";
 import { GatewayError, toOpenAIError } from "./lib/errors";
@@ -24,7 +26,8 @@ const MIME: Record<string, string> = {
 
 const apiKey = await loadOrCreateKey();
 
-const app = new Elysia()
+// Runs on Bun natively, and on Node (npx, pnpm dlx, yarn dlx) through the node adapter.
+const app = new Elysia(typeof Bun === "undefined" ? { adapter: node() } : {})
   .use(
     openapi({
       documentation: {
@@ -59,7 +62,7 @@ const app = new Elysia()
       set.headers["X-Frame-Options"] = "DENY";
       const accept = request.headers.get("accept") ?? "";
       if (accept.includes("text/html")) {
-        const indexPath = resolve(import.meta.dir, "..", "public", "index.html");
+        const indexPath = fileURLToPath(new URL("../public/index.html", import.meta.url));
         const info = await stat(indexPath).catch(() => null);
         if (info?.isFile()) {
           set.headers["Content-Type"] = "text/html; charset=utf-8";
@@ -131,23 +134,29 @@ const app = new Elysia()
     }
   );
 
+const isFree = (port: number) =>
+  new Promise<boolean>((done) => {
+    const probe = createServer()
+      .once("error", () => done(false))
+      .once("listening", () => probe.close(() => done(true)))
+      .listen(port, "127.0.0.1");
+  });
+
 // An explicit PORT must be free; the default walks up to the next free port.
-function listen(): number {
+async function listen(): Promise<number> {
   const tries = process.env.PORT ? 1 : 10;
   for (let port = config.port; port < config.port + tries; port++) {
-    try {
+    if (await isFree(port)) {
       app.listen({ port, hostname: "127.0.0.1" });
       return port;
-    } catch (err) {
-      if ((err as { code?: string }).code !== "EADDRINUSE") throw err;
-      console.warn(`[keytap] port ${port} is busy`);
     }
+    console.warn(`[keytap] port ${port} is busy`);
   }
   console.error(`[keytap] no free port. Start with PORT=<free port> keytap`);
   process.exit(1);
 }
 
-const port = listen();
+const port = await listen();
 console.log(`keytap listening on http://127.0.0.1:${port}, checking providers...`);
 
 const info = await localInfo(port, apiKey);
