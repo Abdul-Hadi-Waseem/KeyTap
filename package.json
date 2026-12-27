@@ -1,5 +1,5 @@
 {
-  "name": "keytap",
+  "name": "keytap-cli",
   "version": "0.1.0",
   "description": "Use the Claude Code or Codex subscription you're already logged into as a local OpenAI-compatible API: base URL, key and models, ready to paste.",
   "license": "MIT",

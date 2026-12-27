@@ -44,13 +44,13 @@ Most teams end up juggling multiple AI backends: an OpenRouter key for hosted mo
 **Requirements:** Node.js 20+ or [Bun](https://bun.sh) 1.x
 
 ```bash
-npx keytap          # npm
-pnpm dlx keytap     # pnpm
-yarn dlx keytap     # yarn
-bunx keytap         # bun
+npx keytap-cli        # npm
+pnpm dlx keytap-cli    # pnpm
+yarn dlx keytap-cli    # yarn
+bunx keytap-cli       # bun
 ```
 
-Or install it once: `npm install -g keytap`, then run `keytap`.
+Or install it once: `npm install -g keytap-cli`, then run `keytap`.
 
 From source (needs Bun):
 
